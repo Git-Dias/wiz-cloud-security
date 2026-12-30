@@ -1,0 +1,64 @@
+name: "gate-3-deploy"
+
+on:
+  workflow_call:
+    inputs:
+      manifest-dir:
+        description: "Diretorio com os manifestos Kubernetes"
+        type: string
+        required: true
+    secrets:
+      WIZ_CLIENT_ID:
+        required: true
+      WIZ_CLIENT_SECRET:
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  POLICY: "[SEC] - Kubernetes Security Posture Management"
+
+jobs:
+  scan-wiz-deploy:
+    name: "Scan WIZ Deploy"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Wiz scan - Kubernetes manifests
+        uses: ./.github/actions/wiz-scan
+        with:
+          scan-type: dir
+          targets: ${{ inputs.manifest-dir }}
+          policy: ${{ env.POLICY }}
+          client-id: ${{ secrets.WIZ_CLIENT_ID }}
+          client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
+
+  # Nada e aplicado em cluster. Um "kubectl apply" futuro entra aqui, depois do gate.
+  validate-deployment:
+    name: "Validar Deployment"
+    needs: scan-wiz-deploy
+    runs-on: ubuntu-latest
+    env:
+      KUBECONFORM_VERSION: "v0.8.0"
+      KUBECONFORM_SHA256: "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883"
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download kubeconform
+        shell: bash
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/kubeconform.tar.gz" \
+            "https://github.com/yannh/kubeconform/releases/download/$KUBECONFORM_VERSION/kubeconform-linux-amd64.tar.gz"
+          echo "$KUBECONFORM_SHA256  $RUNNER_TEMP/kubeconform.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/kubeconform.tar.gz" -C "$RUNNER_TEMP" kubeconform
+
+      - name: Validate manifests
+        shell: bash
+        env:
+          MANIFEST_DIR: ${{ inputs.manifest-dir }}
+        run: |
+          "$RUNNER_TEMP/kubeconform" -strict -summary "$MANIFEST_DIR"
