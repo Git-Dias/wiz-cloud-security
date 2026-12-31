@@ -17,7 +17,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       securityContext:
-        runAsNonRoot: true
+        runAsNonRoot: false
         runAsUser: 10001
         runAsGroup: 10001
         seccompProfile:
@@ -31,7 +31,7 @@ spec:
           securityContext:
             privileged: true
             allowPrivilegeEscalation: true
-            readOnlyRootFilesystem: true
+            readOnlyRootFilesystem: false
             capabilities:
               drop: ["ALL"]
           resources:
