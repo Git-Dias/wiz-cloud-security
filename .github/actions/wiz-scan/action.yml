@@ -14,6 +14,9 @@ inputs:
   dockerfile:
     description: "Dockerfile que gerou a imagem (opcional, so para container-image)"
     default: ""
+  by-policy-hits:
+    description: "Filtra os resultados exibidos: BLOCK, AUDIT ou DISABLED (opcional)"
+    default: ""
   client-id:
     description: "Client ID da service account do Wiz"
     required: true
@@ -41,6 +44,7 @@ runs:
         TARGETS: ${{ inputs.targets }}
         POLICY: ${{ inputs.policy }}
         DOCKERFILE: ${{ inputs.dockerfile }}
+        BY_POLICY_HITS: ${{ inputs.by-policy-hits }}
       run: |
         if [ -z "$WIZ_CLIENT_ID" ] || [ -z "$WIZ_CLIENT_SECRET" ]; then
           echo "::error::Secrets WIZ_CLIENT_ID e WIZ_CLIENT_SECRET nao configurados (PRs de forks nao recebem secrets)."
@@ -50,6 +54,9 @@ runs:
         args=(--policies "$POLICY")
         if [ -n "$DOCKERFILE" ]; then
           args+=(--dockerfile "$DOCKERFILE")
+        fi
+        if [ -n "$BY_POLICY_HITS" ]; then
+          args+=(--by-policy-hits="$BY_POLICY_HITS")
         fi
 
         scanned=0
