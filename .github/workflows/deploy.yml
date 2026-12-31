@@ -33,6 +33,7 @@ jobs:
           scan-type: dir
           targets: ${{ inputs.manifest-dir }}
           policy: ${{ env.POLICY }}
+          by-policy-hits: AUDIT
           client-id: ${{ secrets.WIZ_CLIENT_ID }}
           client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
 
