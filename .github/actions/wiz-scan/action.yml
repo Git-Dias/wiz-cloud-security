@@ -1,0 +1,78 @@
+name: "Wiz CLI scan"
+description: "Baixa o Wiz CLI e escaneia um ou mais alvos. Falha se algum violar a politica."
+
+inputs:
+  scan-type:
+    description: "Tipo de scan: dir ou container-image"
+    required: true
+  targets:
+    description: "Alvos do scan, um por linha (diretorios ou imagens)"
+    required: true
+  policy:
+    description: "Nome da politica do Wiz CLI"
+    required: true
+  dockerfile:
+    description: "Dockerfile que gerou a imagem (opcional, so para container-image)"
+    default: ""
+  client-id:
+    description: "Client ID da service account do Wiz"
+    required: true
+  client-secret:
+    description: "Client secret da service account do Wiz"
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Download Wiz CLI
+      shell: bash
+      run: |
+        if [ ! -x "$RUNNER_TEMP/wizcli" ]; then
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/wizcli" https://downloads.wiz.io/v1/wizcli/latest/wizcli-linux-amd64
+          chmod +x "$RUNNER_TEMP/wizcli"
+        fi
+
+    - name: Run Wiz CLI scan
+      shell: bash
+      env:
+        WIZ_CLIENT_ID: ${{ inputs.client-id }}
+        WIZ_CLIENT_SECRET: ${{ inputs.client-secret }}
+        SCAN_TYPE: ${{ inputs.scan-type }}
+        TARGETS: ${{ inputs.targets }}
+        POLICY: ${{ inputs.policy }}
+        DOCKERFILE: ${{ inputs.dockerfile }}
+      run: |
+        if [ -z "$WIZ_CLIENT_ID" ] || [ -z "$WIZ_CLIENT_SECRET" ]; then
+          echo "::error::Secrets WIZ_CLIENT_ID e WIZ_CLIENT_SECRET nao configurados (PRs de forks nao recebem secrets)."
+          exit 1
+        fi
+
+        args=(--policies "$POLICY")
+        if [ -n "$DOCKERFILE" ]; then
+          args+=(--dockerfile "$DOCKERFILE")
+        fi
+
+        scanned=0
+        failed=0
+        # Escaneia todos os alvos antes de falhar, para mostrar tudo em uma execucao
+        while IFS= read -r target; do
+          [ -n "$target" ] || continue
+          scanned=$((scanned + 1))
+          code=0
+          "$RUNNER_TEMP/wizcli" scan "$SCAN_TYPE" "$target" "${args[@]}" < /dev/null || code=$?
+
+          if [ "$code" -eq 0 ]; then
+            result="✅ Aprovado"
+          else
+            result="❌ Reprovado (exit code $code)"
+            failed=1
+            echo "::error::Wiz CLI falhou em '$target' (exit code $code): politica '$POLICY' violada ou erro de execucao. Veja o log acima."
+          fi
+          printf -- '- %s: `%s` (%s), politica `%s`\n' "$result" "$target" "$SCAN_TYPE" "$POLICY" >> "$GITHUB_STEP_SUMMARY"
+        done <<< "$TARGETS"
+
+        if [ "$scanned" -eq 0 ]; then
+          echo "::error::Nenhum alvo informado para o scan."
+          exit 1
+        fi
+        exit "$failed"

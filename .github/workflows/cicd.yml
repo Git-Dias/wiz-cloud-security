@@ -1,0 +1,48 @@
+name: "cicd"
+
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      cenario:
+        description: "Cenario a executar (os de falha demonstram o bloqueio em cada gate)"
+        type: choice
+        default: seguro
+        options:
+          - seguro
+          - falha-dockerfile
+          - falha-imagem
+          - falha-deployment
+
+permissions:
+  contents: read
+
+jobs:
+  # Gate 1: imagem base e componentes do Dockerfile
+  call-dockerfile:
+    uses: ./.github/workflows/dockerfile.yml
+    with:
+      app-path: ${{ (inputs.cenario == 'falha-dockerfile' || inputs.cenario == 'falha-imagem') && format('examples/{0}', inputs.cenario) || 'app' }}
+    secrets:
+      WIZ_CLIENT_ID: ${{ secrets.WIZ_CLIENT_ID }}
+      WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
+
+  # Gate 2: imagem final da aplicacao
+  call-build:
+    needs: call-dockerfile
+    uses: ./.github/workflows/build.yml
+    with:
+      app-path: ${{ (inputs.cenario == 'falha-dockerfile' || inputs.cenario == 'falha-imagem') && format('examples/{0}', inputs.cenario) || 'app' }}
+    secrets:
+      WIZ_CLIENT_ID: ${{ secrets.WIZ_CLIENT_ID }}
+      WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
+
+  # Gate 3: Deployment do Kubernetes
+  call-deploy-dev:
+    needs: call-build
+    uses: ./.github/workflows/deploy.yml
+    with:
+      manifest-dir: ${{ inputs.cenario == 'falha-deployment' && 'examples/falha-deployment' || 'k8s' }}
+    secrets:
+      WIZ_CLIENT_ID: ${{ secrets.WIZ_CLIENT_ID }}
+      WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
