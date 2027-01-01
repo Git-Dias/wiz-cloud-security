@@ -41,7 +41,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: app-image
-          by-policy-hits: AUDIT          
+          by-policy-hits: AUDIT
           path: ${{ runner.temp }}/image.tar
           retention-days: 1
 

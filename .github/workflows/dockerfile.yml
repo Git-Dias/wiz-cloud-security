@@ -74,7 +74,7 @@ jobs:
         uses: ./.github/actions/wiz-scan
         with:
           scan-type: dir
-          by-policy-hits: AUDIT          
+          by-policy-hits: AUDIT     
           targets: ${{ inputs.app-path }}
           policy: ${{ env.POLICY }}
           client-id: ${{ secrets.WIZ_CLIENT_ID }}
