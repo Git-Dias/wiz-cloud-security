@@ -10,6 +10,7 @@ Scan WIZ Dockerfile  build ► Scan-Wiz-APP       Scan WIZ Deploy ► Validar De
 | Gate | Workflow | O que o Wiz avalia | Política |
 |---|---|---|---|
 | 1. Dockerfile | `dockerfile.yml` | Imagens do `FROM` e bibliotecas do `requirements.txt` | `[SEC] - Vulnerability Management` |
+| 1. Dockerfile | `dockerfile.yml` | Boas práticas do Dockerfile (CCRs) | `[SEC] - Dockerfile Security` |
 | 2. Build | `build.yml` | Imagem final da aplicação | `[SEC] - Vulnerability Management` |
 | 3. Deployment | `deploy.yml` | Manifestos Kubernetes | `[SEC] - Kubernetes Security Posture Management` |
 

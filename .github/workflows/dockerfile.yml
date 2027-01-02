@@ -18,6 +18,7 @@ permissions:
 
 env:
   POLICY: "[SEC] - Vulnerability Management"
+  DOCKERFILE_POLICY: "[SEC] - Dockerfile Security"
 
 jobs:
   scan-wiz-dockerfile:
@@ -80,7 +81,19 @@ jobs:
           client-id: ${{ secrets.WIZ_CLIENT_ID }}
           client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
 
-      # Roda mesmo se o scan anterior reprovar, para mostrar todos os problemas de uma vez
+      # Os proximos scans rodam mesmo se o anterior reprovar, para mostrar todos os problemas de uma vez
+      - name: Wiz scan - Dockerfile best practices
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/wiz-scan
+        with:
+          scan-type: dir
+          iac-types: Dockerfile
+          targets: ${{ inputs.app-path }}
+          policy: ${{ env.DOCKERFILE_POLICY }}
+          by-policy-hits: AUDIT
+          client-id: ${{ secrets.WIZ_CLIENT_ID }}
+          client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
+
       - name: Wiz scan - base images
         if: ${{ !cancelled() && steps.base.outputs.images != '' }}
         uses: ./.github/actions/wiz-scan

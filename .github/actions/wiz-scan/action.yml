@@ -14,6 +14,9 @@ inputs:
   dockerfile:
     description: "Dockerfile que gerou a imagem (opcional, so para container-image)"
     default: ""
+  iac-types:
+    description: "Limita o scan de IaC a estes tipos, ex.: Dockerfile (opcional, so para dir)"
+    default: ""
   by-policy-hits:
     description: "Filtra os resultados exibidos: BLOCK, AUDIT ou DISABLED (opcional)"
     default: ""
@@ -44,6 +47,7 @@ runs:
         TARGETS: ${{ inputs.targets }}
         POLICY: ${{ inputs.policy }}
         DOCKERFILE: ${{ inputs.dockerfile }}
+        IAC_TYPES: ${{ inputs.iac-types }}
         BY_POLICY_HITS: ${{ inputs.by-policy-hits }}
       run: |
         if [ -z "$WIZ_CLIENT_ID" ] || [ -z "$WIZ_CLIENT_SECRET" ]; then
@@ -54,6 +58,9 @@ runs:
         args=(--policies "$POLICY")
         if [ -n "$DOCKERFILE" ]; then
           args+=(--dockerfile "$DOCKERFILE")
+        fi
+        if [ -n "$IAC_TYPES" ]; then
+          args+=(--types="$IAC_TYPES")
         fi
         if [ -n "$BY_POLICY_HITS" ]; then
           args+=(--by-policy-hits="$BY_POLICY_HITS")
