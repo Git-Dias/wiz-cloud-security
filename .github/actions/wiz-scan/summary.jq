@@ -31,6 +31,9 @@ def location($path; $line):
       else ($path + $suffix | code) end
   end;
 
+# Pacotes do SO nao tem caminho no JSON: vem da propria imagem, nao de um arquivo
+def origin: if .file == null and .os then "Pacote do SO" else location(.file; null) end;
+
 def counts($name; $items):
   "| \($name) | " + (["CRITICAL","HIGH","MEDIUM","LOW","INFORMATIONAL"]
     | map(. as $s | [$items[] | select(.sev == $s)] | length | if . == 0 then "-" else tostring end) | join(" | "))
@@ -49,7 +52,9 @@ def counts($name; $items):
 | [.. | objects | (.osPackages?, .libraries?, .applications?, .cpes?) | arrays | .[] | objects
     | . as $pkg | (.vulnerabilities // [])[]
     | (.vulnerability? // .) as $v
+    # O caminho tambem evita que o "unique" junte o mesmo pacote encontrado em arquivos diferentes
     | {sev: ($v | sev), id: $v.name, url: $v.source, pkg: $pkg.name, version: ($pkg.version // .version),
+       file: $pkg.path, os: ($pkg.detectionMethod == "PACKAGE"),
        fixed: ($v.fixedVersion // .fixedVersion), exploit: ($v.hasExploit // false), kev: ($v.hasCisaKevExploit // false)}]
   | unique | sort_by([(.sev | rank), .id]) | only("VULNERABILITIES") | . as $vulns
 | $root
@@ -82,6 +87,12 @@ def counts($name; $items):
   "",
   (if ($iac | length) > 0 then
     "### ⚙️ IaC Misconfigurations", "",
+    # Visao por arquivo: conta todos os findings, inclusive os que passam do limite das tabelas abaixo
+    "#### Arquivos impactados", "",
+    "| Arquivo | 🟣 Critical | 🔴 High | 🟠 Medium | 🟡 Low | 🔵 Info | Total |",
+    "|---|:-:|:-:|:-:|:-:|:-:|:-:|",
+    ($iac | group_by(.file) | sort_by([(map(.sev | rank) | min), -length])[] | counts(location(.[0].file; null); .)),
+    "", "#### Findings", "",
     "| Severidade | Regra | Local | Trecho |", "|---|---|---|---|",
     ($iac[:$limit][] | "| \(.sev | badge) | \(.rule | cell) | \(location(.file; .line)) | \(.content | code) |"),
     "", "#### Como corrigir", "",
@@ -95,8 +106,8 @@ def counts($name; $items):
   else empty end),
   (if ($vulns | length) > 0 then
     "### 🐞 Vulnerabilities", "",
-    "| Severidade | CVE | Pacote | Versão | Corrigido em | Exploit |", "|---|---|---|---|---|---|",
-    ($vulns[:$limit][] | "| \(.sev | badge) | \(if .url then "<a href=\"\(.url | html)\">\(.id | cell)</a>" else (.id | cell) end) | \(.pkg | code) | \(.version | cell) | \(.fixed | cell) | \(if .kev then "🔥 CISA KEV" elif .exploit then "⚠️ Sim" else "-" end) |"),
+    "| Severidade | CVE | Pacote | Versão | Corrigido em | Origem | Exploit |", "|---|---|---|---|---|---|---|",
+    ($vulns[:$limit][] | "| \(.sev | badge) | \(if .url then "<a href=\"\(.url | html)\">\(.id | cell)</a>" else (.id | cell) end) | \(.pkg | code) | \(.version | cell) | \(.fixed | cell) | \(origin) | \(if .kev then "🔥 CISA KEV" elif .exploit then "⚠️ Sim" else "-" end) |"),
     ""
   else empty end),
   (if ($secrets | length) > 0 then

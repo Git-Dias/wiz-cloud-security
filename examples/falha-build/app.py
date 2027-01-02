@@ -34,7 +34,7 @@ def load():
 @app.route("/config", methods=["POST"])
 def config():
     # [SAST] yaml.load sem SafeLoader
-    return str(yaml.load(request.data))
+    return str(yaml.load(request.data, Loader=yaml.UnsafeLoader))
 
 
 def hash_password(p):
