@@ -20,7 +20,7 @@ permissions:
 jobs:
   # Gate 1: imagem base e componentes do Dockerfile
   call-build:
-    uses: ./.github/workflows/app.yml
+    uses: ./.github/workflows/build.yml
     with:
       app-path: ${{ (inputs.cenario == 'falha-dockerfile' || inputs.cenario == 'falha-imagem') && format('examples/{0}', inputs.cenario) || 'app' }}
     secrets:
@@ -30,7 +30,7 @@ jobs:
   # Gate 2: imagem final da aplicacao
   call-app:
     needs: call-build
-    uses: ./.github/workflows/build.yml
+    uses: ./.github/workflows/app.yml
     with:
       app-path: ${{ (inputs.cenario == 'falha-dockerfile' || inputs.cenario == 'falha-imagem') && format('examples/{0}', inputs.cenario) || 'app' }}
     secrets:
