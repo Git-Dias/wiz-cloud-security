@@ -3,16 +3,16 @@
 Esteira de CI com três gates do Wiz CLI. Cada etapa só começa se a anterior for aprovada.
 
 ```
-call-dockerfile ──► call-build ──────────────► call-deploy-dev
-Scan WIZ Dockerfile  build ► Scan-Wiz-APP       Scan WIZ Deploy ► Validar Deployment
+call-build ───────► call-app ────────────────► call-deploy-dev
+Scan Wiz - Build    build ► Scan Wiz - App     Scan Wiz - Deploy ► Validar Deployment
 ```
 
 | Gate | Workflow | O que o Wiz avalia | Política |
 |---|---|---|---|
-| 1. Dockerfile | `dockerfile.yml` | Imagens do `FROM` e bibliotecas do `requirements.txt` | `[SEC] - Vulnerability Management` |
-| 1. Dockerfile | `dockerfile.yml` | Boas práticas do Dockerfile (CCRs) | `[SEC] - Dockerfile Security` |
-| 2. Build | `build.yml` | Imagem final da aplicação | `[SEC] - Vulnerability Management` |
-| 3. Deployment | `deploy.yml` | Manifestos Kubernetes | `[SEC] - Kubernetes Security Posture Management` |
+| 1. Build | `app.yml` | Imagens do `FROM` e bibliotecas do `requirements.txt` | `[SEC] - Vulnerability Management` |
+| 1. Build | `app.yml` | Boas práticas do Dockerfile (CCRs) | `[SEC] - Dockerfile Security` |
+| 2. App | `build.yml` | Imagem final da aplicação | `[SEC] - Vulnerability Management` |
+| 3. Deploy | `deploy.yml` | Manifestos Kubernetes | `[SEC] - Kubernetes Security Posture Management` |
 
 O orquestrador é o `cicd.yml`. Os três gates usam a action `.github/actions/wiz-scan`, que baixa e executa o Wiz CLI.
 
@@ -23,10 +23,10 @@ Nenhuma imagem é publicada e nada é aplicado em cluster: o último job só val
 1. Crie os secrets `WIZ_CLIENT_ID` e `WIZ_CLIENT_SECRET` no repositório.
 2. No Wiz, as políticas precisam estar configuradas para **bloquear**. Em modo de auditoria, o CLI não falha e o gate não impede a próxima etapa.
 3. Para impedir o merge, marque **todos** estes checks como obrigatórios na branch `main`. O GitHub trata um job pulado como sucesso, então exigir só o último não basta:
-   - `call-dockerfile / Scan WIZ Dockerfile`
-   - `call-build / build`
-   - `call-build / Scan-Wiz-APP`
-   - `call-deploy-dev / Scan WIZ Deploy`
+   - `call-build / Scan Wiz - Build`
+   - `call-app / build`
+   - `call-app / Scan Wiz - App`
+   - `call-deploy-dev / Scan Wiz - Deploy`
    - `call-deploy-dev / Validar Deployment`
 
 ## Como executar

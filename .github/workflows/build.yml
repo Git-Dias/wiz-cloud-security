@@ -1,4 +1,4 @@
-name: "gate-2-build"
+name: "gate-2-app"
 
 on:
   workflow_call:
@@ -45,7 +45,7 @@ jobs:
           retention-days: 1
 
   scan-wiz-app:
-    name: "Scan Wiz - Build"
+    name: "Scan Wiz - App"
     needs: build
     runs-on: ubuntu-latest
     steps:

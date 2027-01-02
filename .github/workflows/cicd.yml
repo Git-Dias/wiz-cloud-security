@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   # Gate 1: imagem base e componentes do Dockerfile
-  call-dockerfile:
+  call-build:
     uses: ./.github/workflows/app.yml
     with:
       app-path: ${{ (inputs.cenario == 'falha-dockerfile' || inputs.cenario == 'falha-imagem') && format('examples/{0}', inputs.cenario) || 'app' }}
@@ -28,8 +28,8 @@ jobs:
       WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
 
   # Gate 2: imagem final da aplicacao
-  call-build:
-    needs: call-dockerfile
+  call-app:
+    needs: call-build
     uses: ./.github/workflows/build.yml
     with:
       app-path: ${{ (inputs.cenario == 'falha-dockerfile' || inputs.cenario == 'falha-imagem') && format('examples/{0}', inputs.cenario) || 'app' }}
@@ -39,7 +39,7 @@ jobs:
 
   # Gate 3: Deployment do Kubernetes
   call-deploy-dev:
-    needs: call-build
+    needs: call-app
     uses: ./.github/workflows/deploy.yml
     with:
       manifest-dir: ${{ inputs.cenario == 'falha-deployment' && 'examples/falha-deployment' || 'k8s' }}
