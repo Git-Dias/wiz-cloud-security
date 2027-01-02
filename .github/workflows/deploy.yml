@@ -21,7 +21,7 @@ env:
 
 jobs:
   scan-wiz-deploy:
-    name: "Scan WIZ Deploy"
+    name: "Scan Wiz - Deploy"
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository

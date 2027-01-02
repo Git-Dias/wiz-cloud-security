@@ -45,7 +45,7 @@ jobs:
           retention-days: 1
 
   scan-wiz-app:
-    name: "Scan-Wiz-APP"
+    name: "Scan Wiz - Build"
     needs: build
     runs-on: ubuntu-latest
     steps:

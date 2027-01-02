@@ -1,4 +1,4 @@
-name: "gate-1-dockerfile"
+name: "gate-1-app"
 
 on:
   workflow_call:
@@ -22,7 +22,7 @@ env:
 
 jobs:
   scan-wiz-dockerfile:
-    name: "Scan WIZ Dockerfile"
+    name: "Scan Wiz - App"
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -82,7 +82,7 @@ jobs:
           client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
 
       # Os proximos scans rodam mesmo se o anterior reprovar, para mostrar todos os problemas de uma vez
-      - name: Wiz scan - Dockerfile best practices
+      - name: Wiz scan - App
         if: ${{ !cancelled() }}
         uses: ./.github/actions/wiz-scan
         with:
@@ -94,7 +94,7 @@ jobs:
           client-id: ${{ secrets.WIZ_CLIENT_ID }}
           client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
 
-      - name: Wiz scan - base images
+      - name: Wiz scan - base image
         if: ${{ !cancelled() && steps.base.outputs.images != '' }}
         uses: ./.github/actions/wiz-scan
         with:
