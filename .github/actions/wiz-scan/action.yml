@@ -14,6 +14,9 @@ inputs:
   dockerfile:
     description: "Dockerfile que gerou a imagem (opcional, so para container-image)"
     default: ""
+  iac-types:
+    description: "Limita o scan de IaC a estes tipos, ex.: Dockerfile (opcional, so para dir)"
+    default: ""
   by-policy-hits:
     description: "Filtra os resultados exibidos: BLOCK, AUDIT ou DISABLED (opcional)"
     default: ""
@@ -44,6 +47,7 @@ runs:
         TARGETS: ${{ inputs.targets }}
         POLICY: ${{ inputs.policy }}
         DOCKERFILE: ${{ inputs.dockerfile }}
+        IAC_TYPES: ${{ inputs.iac-types }}
         BY_POLICY_HITS: ${{ inputs.by-policy-hits }}
       run: |
         if [ -z "$WIZ_CLIENT_ID" ] || [ -z "$WIZ_CLIENT_SECRET" ]; then
@@ -54,6 +58,9 @@ runs:
         args=(--policies "$POLICY")
         if [ -n "$DOCKERFILE" ]; then
           args+=(--dockerfile "$DOCKERFILE")
+        fi
+        if [ -n "$IAC_TYPES" ]; then
+          args+=(--types="$IAC_TYPES")
         fi
         if [ -n "$BY_POLICY_HITS" ]; then
           args+=(--by-policy-hits="$BY_POLICY_HITS")
@@ -66,7 +73,9 @@ runs:
           [ -n "$target" ] || continue
           scanned=$((scanned + 1))
           code=0
-          "$RUNNER_TEMP/wizcli" scan "$SCAN_TYPE" "$target" "${args[@]}" < /dev/null || code=$?
+          json="$RUNNER_TEMP/wiz-result-$scanned.json"
+          rm -f "$json"
+          "$RUNNER_TEMP/wizcli" scan "$SCAN_TYPE" "$target" "${args[@]}" --json-output-file="$json" < /dev/null || code=$?
 
           if [ "$code" -eq 0 ]; then
             result="✅ Aprovado"
@@ -75,7 +84,17 @@ runs:
             failed=1
             echo "::error::Wiz CLI falhou em '$target' (exit code $code): politica '$POLICY' violada ou erro de execucao. Veja o log acima."
           fi
-          printf -- '- %s: `%s` (%s), politica `%s`\n' "$result" "$target" "$SCAN_TYPE" "$POLICY" >> "$GITHUB_STEP_SUMMARY"
+
+          # Summary detalhado; se o JSON nao existir ou nao for legivel, usa a linha simples
+          summary="$RUNNER_TEMP/wiz-summary.md"
+          if [ -s "$json" ] && jq -r \
+              --arg target "${target%/}" --arg scan_type "$SCAN_TYPE" --arg policy "$POLICY" --arg exit_code "$code" \
+              --arg blob_url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$GITHUB_SHA" --argjson limit 50 \
+              -f "$GITHUB_ACTION_PATH/summary.jq" "$json" > "$summary"; then
+            cat "$summary" >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf -- '- %s: `%s` (%s), politica `%s`\n' "$result" "$target" "$SCAN_TYPE" "$POLICY" >> "$GITHUB_STEP_SUMMARY"
+          fi
         done <<< "$TARGETS"
 
         if [ "$scanned" -eq 0 ]; then

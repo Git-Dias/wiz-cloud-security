@@ -10,39 +10,39 @@ on:
         default: seguro
         options:
           - seguro
-          - falha-dockerfile
-          - falha-imagem
-          - falha-deployment
+          - falha-build
+          - falha-app
+          - falha-deploy
 
 permissions:
   contents: read
 
 jobs:
-  # Gate 1: imagem base e componentes do Dockerfile
-  call-dockerfile:
-    uses: ./.github/workflows/dockerfile.yml
-    with:
-      app-path: ${{ (inputs.cenario == 'falha-dockerfile' || inputs.cenario == 'falha-imagem') && format('examples/{0}', inputs.cenario) || 'app' }}
-    secrets:
-      WIZ_CLIENT_ID: ${{ secrets.WIZ_CLIENT_ID }}
-      WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
-
-  # Gate 2: imagem final da aplicacao
+  # Gate 1 (build): imagem base e componentes do Dockerfile
   call-build:
-    needs: call-dockerfile
     uses: ./.github/workflows/build.yml
     with:
-      app-path: ${{ (inputs.cenario == 'falha-dockerfile' || inputs.cenario == 'falha-imagem') && format('examples/{0}', inputs.cenario) || 'app' }}
+      app-path: ${{ (inputs.cenario == 'falha-build' || inputs.cenario == 'falha-app') && format('examples/{0}', inputs.cenario) || 'app' }}
     secrets:
       WIZ_CLIENT_ID: ${{ secrets.WIZ_CLIENT_ID }}
       WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
 
-  # Gate 3: Deployment do Kubernetes
-  call-deploy-dev:
+  # Gate 2 (app): imagem final da aplicacao
+  call-app:
     needs: call-build
+    uses: ./.github/workflows/app.yml
+    with:
+      app-path: ${{ (inputs.cenario == 'falha-build' || inputs.cenario == 'falha-app') && format('examples/{0}', inputs.cenario) || 'app' }}
+    secrets:
+      WIZ_CLIENT_ID: ${{ secrets.WIZ_CLIENT_ID }}
+      WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}
+
+  # Gate 3 (deploy): Deployment do Kubernetes
+  call-deploy-dev:
+    needs: call-app
     uses: ./.github/workflows/deploy.yml
     with:
-      manifest-dir: ${{ inputs.cenario == 'falha-deployment' && 'examples/falha-deployment' || 'k8s' }}
+      manifest-dir: ${{ inputs.cenario == 'falha-deploy' && 'examples/falha-deploy' || 'k8s' }}
     secrets:
       WIZ_CLIENT_ID: ${{ secrets.WIZ_CLIENT_ID }}
       WIZ_CLIENT_SECRET: ${{ secrets.WIZ_CLIENT_SECRET }}

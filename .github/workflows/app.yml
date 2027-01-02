@@ -1,0 +1,74 @@
+name: "gate-2-app"
+
+on:
+  workflow_call:
+    inputs:
+      app-path:
+        description: "Diretorio com o Dockerfile e o codigo da aplicacao"
+        type: string
+        required: true
+    secrets:
+      WIZ_CLIENT_ID:
+        required: true
+      WIZ_CLIENT_SECRET:
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  POLICY: "[SEC] - Vulnerability Management"
+  IMAGE: "wiz-demo-app:${{ github.sha }}"
+
+jobs:
+  build-image:
+    name: "Build Image"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build the Docker image
+        shell: bash
+        env:
+          APP_PATH: ${{ inputs.app-path }}
+        run: |
+          docker build --tag "$IMAGE" "$APP_PATH"
+          docker save --output "$RUNNER_TEMP/image.tar" "$IMAGE"
+
+      # Sem registry: a imagem vai para o job de scan como artifact
+      - name: Upload image
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-image
+          path: ${{ runner.temp }}/image.tar
+          retention-days: 1
+
+  scan-wiz-app:
+    name: "Scan Wiz - App"
+    needs: build-image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Download image
+        uses: actions/download-artifact@v8
+        with:
+          name: app-image
+          path: ${{ runner.temp }}
+
+      - name: Load image
+        shell: bash
+        run: docker load --input "$RUNNER_TEMP/image.tar"
+
+      - name: Wiz scan - application image
+        uses: ./.github/actions/wiz-scan
+        with:
+          scan-type: container-image
+          targets: ${{ env.IMAGE }}
+          dockerfile: ${{ inputs.app-path }}/Dockerfile
+          policy: ${{ env.POLICY }}
+          by-policy-hits: AUDIT          
+          client-id: ${{ secrets.WIZ_CLIENT_ID }}
+          client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}

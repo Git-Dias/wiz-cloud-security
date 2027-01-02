@@ -1,0 +1,9 @@
+# LAB WIZ - versoes intencionalmente vulneraveis (SCA)
+# Poucas libs, com poucas CVEs cada, para o resultado continuar legivel.
+# A contagem pode crescer com o tempo, conforme novas CVEs forem publicadas.
+Flask==3.1.3
+PyYAML==6.0.3
+# 1 critical: CVE-2024-36039
+PyMySQL==1.1.0
+# 2 high: CVE-2024-1135 e CVE-2024-6827
+gunicorn==20.1.0

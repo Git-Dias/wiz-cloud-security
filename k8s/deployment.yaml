@@ -17,7 +17,7 @@ spec:
     spec:
       automountServiceAccountToken: false
       securityContext:
-        runAsNonRoot: true
+        runAsNonRoot: false
         runAsUser: 10001
         runAsGroup: 10001
         seccompProfile:
@@ -29,9 +29,9 @@ spec:
           ports:
             - containerPort: 8080
           securityContext:
-            privileged: false
-            allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
+            privileged: true
+            allowPrivilegeEscalation: true
+            readOnlyRootFilesystem: false
             capabilities:
               drop: ["ALL"]
           resources:

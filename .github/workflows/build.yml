@@ -1,4 +1,4 @@
-name: "gate-2-build"
+name: "gate-1-build"
 
 on:
   workflow_call:
@@ -18,56 +18,89 @@ permissions:
 
 env:
   POLICY: "[SEC] - Vulnerability Management"
-  IMAGE: "wiz-demo-app:${{ github.sha }}"
+  DOCKERFILE_POLICY: "[SEC] - Dockerfile Security"
 
 jobs:
-  build:
-    name: "build"
+  scan-wiz-build:
+    name: "Scan Wiz - Build"
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
 
-      - name: Build the Docker image
+      # O "scan dir" nao baixa a imagem do FROM, entao ela e escaneada a parte.
+      # Ignora "scratch" e referencias a stages anteriores (multi-stage).
+      - name: Pull base images from Dockerfile
+        id: base
         shell: bash
         env:
           APP_PATH: ${{ inputs.app-path }}
         run: |
-          docker build --tag "$IMAGE" "$APP_PATH"
-          docker save --output "$RUNNER_TEMP/image.tar" "$IMAGE"
+          images=$(awk '
+            { sub(/\r$/, "") }
+            toupper($1) == "FROM" {
+              i = 2
+              while ($i ~ /^--/) i++
+              image = $i
+              if (image ~ /\$/) {
+                print "::error::FROM com variavel nao e suportado neste gate: " $0
+                failed = 1
+                exit 1
+              }
+              found = 1
+              if (tolower(image) != "scratch" && !(tolower(image) in stages) && !(image in seen)) {
+                seen[image] = 1
+                print image
+              }
+              if (toupper($(i + 1)) == "AS") stages[tolower($(i + 2))] = 1
+            }
+            END {
+              if (failed) exit 1
+              if (!found) { print "::error::Nenhum FROM encontrado no Dockerfile"; exit 1 }
+            }
+          ' "$APP_PATH/Dockerfile") || { echo "$images"; exit 1; }
 
-      # Sem registry: a imagem vai para o job de scan como artifact
-      - name: Upload image
-        uses: actions/upload-artifact@v7
+          while IFS= read -r image; do
+            [ -n "$image" ] || continue
+            docker pull "$image"
+          done <<< "$images"
+
+          {
+            echo "images<<EOF_IMAGES"
+            echo "$images"
+            echo "EOF_IMAGES"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Wiz scan - application components
+        uses: ./.github/actions/wiz-scan
         with:
-          name: app-image
-          path: ${{ runner.temp }}/image.tar
-          retention-days: 1
+          scan-type: dir
+          by-policy-hits: AUDIT     
+          targets: ${{ inputs.app-path }}
+          policy: ${{ env.POLICY }}
+          client-id: ${{ secrets.WIZ_CLIENT_ID }}
+          client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
 
-  scan-wiz-app:
-    name: "Scan-Wiz-APP"
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@v7
-
-      - name: Download image
-        uses: actions/download-artifact@v8
+      # Os proximos scans rodam mesmo se o anterior reprovar, para mostrar todos os problemas de uma vez
+      - name: Wiz scan - Build
+        if: ${{ !cancelled() }}
+        uses: ./.github/actions/wiz-scan
         with:
-          name: app-image
-          path: ${{ runner.temp }}
+          scan-type: dir
+          iac-types: Dockerfile
+          targets: ${{ inputs.app-path }}
+          policy: ${{ env.DOCKERFILE_POLICY }}
+          by-policy-hits: AUDIT
+          client-id: ${{ secrets.WIZ_CLIENT_ID }}
+          client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
 
-      - name: Load image
-        shell: bash
-        run: docker load --input "$RUNNER_TEMP/image.tar"
-
-      - name: Wiz scan - application image
+      - name: Wiz scan - base image
+        if: ${{ !cancelled() && steps.base.outputs.images != '' }}
         uses: ./.github/actions/wiz-scan
         with:
           scan-type: container-image
-          targets: ${{ env.IMAGE }}
-          dockerfile: ${{ inputs.app-path }}/Dockerfile
+          targets: ${{ steps.base.outputs.images }}
           policy: ${{ env.POLICY }}
+          by-policy-hits: AUDIT          
           client-id: ${{ secrets.WIZ_CLIENT_ID }}
           client-secret: ${{ secrets.WIZ_CLIENT_SECRET }}
